@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+  <title>ONE MOVE PUZZLE · dark mode</title>
+  <style>
+    /* style.css – minimal, dark, soft accents, mobile-first */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background: #121212;        /* deep dark background */
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      margin: 0;
+      padding: 12px;
+    }
+
+    .game-container {
+      max-width: 400px;
+      width: 100%;
+      background: #1e1e1e;        /* soft dark card */
+      border-radius: 32px;
+      padding: 24px 20px 28px 20px;
+      box-shadow: 0 12px 24px rgba(0,0,0,0.7);
+      border: 1px solid #2d2d2d;
+    }
+
+    h1 {
+      text-align: center;
+      font-weight: 400;
+      font-size: 1.9rem;
+      letter-spacing: 1px;
+      color: #cfb3ff;            /* soft lavender */
+      margin-bottom: 8px;
+      text-shadow: 0 2px 5px #b286fe33;
+    }
+
+    .stats-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #2a2a2a;
+      padding: 12px 16px;
+      border-radius: 48px;
+      margin: 8px 0 20px 0;
+      color: #ddd;
+      font-size: 1.2rem;
+      border: 1px solid #3d3d3d;
+    }
+
+    .moves-box {
+      background: #1e1e1e;
+      padding: 5px 18px;
+      border-radius: 40px;
+      font-weight: 600;
+      color: #b9a6ff;
+      font-size: 1.5rem;
+      border: 1px solid #4a3f6e;
+      box-shadow: inset 0 2px 3px #0a0a0a;
+    }
+
+    .win-message {
+      font-size: 1.4rem;
+      font-weight: 500;
+      color: #a6f0b0;            /* soft mint green */
+      background: #1d3323;
+      padding: 10px 20px;
+      border-radius: 60px;
+      border: 1px solid #3f7850;
+      transition: opacity 0.2s ease;
+    }
+    .win-message.hidden {
+      opacity: 0;
+      visibility: hidden;
+      display: none;             /* hide completely when not winning */
+    }
+
+    /* 3x3 GRID — every cell exactly the same size */
+    .puzzle-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      background: #1e1e1e;
+      border-radius: 28px;
+      padding: 8px;
+      margin: 10px 0 8px 0;
+    }
+
+    /* tile styles: big readable numbers, soft dark mode palette */
+    .cell {
+      aspect-ratio: 1 / 1;        /* force square */
+      background: #2c2c2c;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      font-weight: 500;
+      color: #f0eaff;
+      box-shadow: 0 6px 0 #0e0e0e, 0 8px 12px rgba(0,0,0,0.6);
+      transition: all 0.06s linear;
+      user-select: none;
+      border: 1px solid #484848;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* empty cell (space) – soft dark, subtle */
+    .cell.empty {
+      background: #3a2a4a;        /* muted purple‑grey */
+      color: #3a2a4a;             /* hide number (text same as bg) */
+      border: 1px dashed #7a6a9a;
+      box-shadow: inset 0 0 0 2px #2e1f3a, 0 6px 0 #1c1422;
+      cursor: pointer;
+    }
+    /* just to make sure the number 0 (empty) is not visible */
+    .cell.empty span {
+      opacity: 0;
+    }
+
+    .cell:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #0e0e0e, 0 5px 10px rgba(0,0,0,0.5);
+    }
+
+    /* reset button – minimal, fits dark UI */
+    .reset-btn {
+      display: block;
+      width: fit-content;
+      margin: 22px auto 0 auto;
+      background: #2b2b2b;
+      border: 1.5px solid #6b5f8a;
+      color: #cfbfff;
+      padding: 10px 36px;
+      font-size: 1.3rem;
+      font-weight: 500;
+      border-radius: 60px;
+      box-shadow: 0 5px 0 #151515;
+      cursor: pointer;
+      transition: 0.06s linear;
+      letter-spacing: 1px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .reset-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #151515;
+    }
+
+    /* footer / tiny hint */
+    .hint {
+      text-align: center;
+      color: #6f6f6f;
+      margin-top: 16px;
+      font-size: 0.85rem;
+      border-top: 1px solid #2f2f2f;
+      padding-top: 12px;
+    }
+
+    /* no grid or tile overflow */
+    img, svg {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- minimal HTML structure: game container, stats, grid, win message, reset -->
+  <div class="game-container">
+    <h1>🔄 one move</h1>
+    <div class="stats-bar">
+      <span style="color:#b1b1b1;">moves</span>
+      <span class="moves-box" id="moveCounter">0</span>
+    </div>
+
+    <!-- dynamic 3x3 grid will be injected via JS, but static fallback for clarity -->
+    <div id="puzzleGrid" class="puzzle-grid"></div>
+
+    <!-- win banner (hidden by default) -->
+    <div id="winBanner" class="win-message hidden">✨ YOU WIN! ✨</div>
+
+    <button class="reset-btn" id="resetButton">↻ shuffle</button>
+    <div class="hint">tap any tile next to empty space</div>
+  </div>
+
+  <script>
+    // ------------------- script.js (vanilla, dark mode, minimal) -------------------
+    (function() {
+      // ------- state --------
+      let board = [];             // flat array of 9 numbers, 0 represents empty cell
+      let emptyIndex = 8;         // track empty tile index (0‑8)
+      let moves = 0;
+      let win = false;
+
+      // DOM elements
+      const gridEl = document.getElementById('puzzleGrid');
+      const moveSpan = document.getElementById('moveCounter');
+      const winBanner = document.getElementById('winBanner');
+      const resetBtn = document.getElementById('resetButton');
+
+      // ------- helpers -------
+      function updateMoveCounter() {
+        moveSpan.textContent = moves;
+      }
+
+      // check if current board matches solved state: [1,2,3,4,5,6,7,8,0]
+      function isSolved() {
+        for (let i = 0; i < 8; i++) {
+          if (board[i] !== i + 1) return false;
+        }
+        // last cell must be 0 (empty)
+        return board[8] === 0;
+      }
+
+      // refresh win banner visibility based on win state
+      function updateWinBanner() {
+        if (win) {
+          winBanner.classList.remove('hidden');
+        } else {
+          winBanner.classList.add('hidden');
+        }
+      }
+
+      // reset internal state to a new shuffled board (ensure solvable)
+      function shuffleBoard() {
+        // start from solved
+        const solved = [1, 2, 3, 4, 5, 6, 7, 8, 0];
+        // copy
+        let arr = [...solved];
+        // perform random moves (100 swaps) to get a shuffled but solvable board
+        // we'll just simulate valid random tile moves (adjacent to empty)
+        let emptyIdx = 8; // empty at index 8 initially
+
+        // helper to get valid adjacent indices for 3x3 grid
+        function getAdjacentIndices(idx) {
+          const row = Math.floor(idx / 3);
+          const col = idx % 3;
+          const neighbors = [];
+          if (row > 0) neighbors.push(idx - 3); // up
+          if (row < 2) neighbors.push(idx + 3); // down
+          if (col > 0) neighbors.push(idx - 1); // left
+          if (col < 2) neighbors.push(idx + 1); // right
+          return neighbors;
+        }
+
+        // do 120 random swaps (enough to scramble)
+        for (let step = 0; step < 120; step++) {
+          const adj = getAdjacentIndices(emptyIdx);
+          const randomNeighbor = adj[Math.floor(Math.random() * adj.length)];
+          // swap empty with that neighbor
+          arr[emptyIdx] = arr[randomNeighbor];
+          arr[randomNeighbor] = 0;
+          emptyIdx = randomNeighbor;
+        }
+
+        // ensure we didn't accidentally solve it (if board becomes solved, swap two distinct non‑empty)
+        // quick check: if arr equals solved state, swap two arbitrary tiles (but keep empty at last)
+        let maybeSolved = true;
+        for (let i = 0; i < 8; i++) {
+          if (arr[i] !== i + 1) { maybeSolved = false; break; }
+        }
+        if (maybeSolved && arr[8] === 0) {
+          // swap positions 0 and 1 (non‑empty tiles) – keeps solvable
+          const temp = arr[0];
+          arr[0] = arr[1];
+          arr[1] = temp;
+          // empty index unchanged (still 8)
+        }
+
+        // update empty index from final array (0 position)
+        const newEmpty = arr.indexOf(0);
+        return { board: arr, emptyIdx: newEmpty };
+      }
+
+      // reset game (new shuffle, moves=0, win=false)
+      function resetGame() {
+        const shuffled = shuffleBoard();  // returns {board, emptyIdx}
+        board = shuffled.board;
+        emptyIndex = shuffled.emptyIdx;
+        moves = 0;
+        win = false;
+        updateMoveCounter();
+        updateWinBanner();
+        renderBoard();
+      }
+
+      // render the grid from board array
+      function renderBoard() {
+        let html = '';
+        for (let i = 0; i < 9; i++) {
+          const value = board[i];
+          const isEmpty = (value === 0);
+          // cell content: if empty, we still put 0 but hide with CSS .empty
+          html += `<div class="cell ${isEmpty ? 'empty' : ''}" data-index="${i}"><span>${value}</span></div>`;
+        }
+        gridEl.innerHTML = html;
+      }
+
+      // attempt to move tile at index `tileIdx` if adjacent to empty
+      function tryMove(tileIdx) {
+        // if already won, block further moves (optional but nice)
+        if (win) return false;
+
+        // check adjacency (row/col difference)
+        const tileRow = Math.floor(tileIdx / 3);
+        const tileCol = tileIdx % 3;
+        const emptyRow = Math.floor(emptyIndex / 3);
+        const emptyCol = emptyIndex % 3;
+
+        const rowDiff = Math.abs(tileRow - emptyRow);
+        const colDiff = Math.abs(tileCol - emptyCol);
+
+        // adjacent if one is 1 and the other 0 (cannot be diagonal)
+        const isAdjacent = (rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1);
+
+        if (!isAdjacent) return false;
+
+        // perform swap
+        board[emptyIndex] = board[tileIdx];
+        board[tileIdx] = 0;
+        emptyIndex = tileIdx;
+
+        // increment moves
+        moves += 1;
+        updateMoveCounter();
+
+        // check win condition after move
+        if (isSolved()) {
+          win = true;
+        } else {
+          win = false; // in case previously win, but now not (shouldn't happen)
+        }
+        updateWinBanner();
+
+        // re-render grid to reflect new board
+        renderBoard();
+        return true;
+      }
+
+      // event listener on grid (delegation)
+      function handleGridClick(e) {
+        // find actual cell (could be span or div)
+        let target = e.target.closest('.cell');
+        if (!target) return;
+
+        const index = target.dataset.index;
+        if (index === undefined) return;
+        const idx = parseInt(index, 10);
+
+        // ignore if it's the empty cell? but you can tap empty – does nothing (could also ignore)
+        // we allow empty tap – it won't move anyway (since adjacency check fails with itself)
+        // but we don't want to count moves – so tryMove handles it.
+        tryMove(idx);
+      }
+
+      // ----- initial load -----
+      function initGame() {
+        // generate a random shuffled board
+        const initial = shuffleBoard();
+        board = initial.board;
+        emptyIndex = initial.emptyIdx;
+        moves = 0;
+        win = isSolved(); // unlikely, but if accidentally solved
+        updateMoveCounter();
+        updateWinBanner();
+        renderBoard();
+
+        // attach event listener
+        gridEl.addEventListener('click', handleGridClick);
+        resetBtn.addEventListener('click', resetGame);
+      }
+
+      // start everything
+      initGame();
+
+      // (optional) for touch devices we keep click, it's fine
+    })();
+  </script>
+  <!-- no external files – all inline, but structured as three sections as requested -->
+  <!-- (the style block acts as style.css, script as script.js, html as index.html) -->
+</body>
+</html>
